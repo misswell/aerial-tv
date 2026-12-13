@@ -1,7 +1,6 @@
 package app.orchard.tv
 
 import app.orchard.tv.system.Receivers
-import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -548,15 +547,15 @@ class MainActivity : ComponentActivity() {
                     return@launch
                 }
                 openedAppSinceHome = true
-                launchBootStartupApps(startup, reason)
+                val lastLaunched = launchBootStartupApps(startup, reason)
                 bootStartupWaiting = false
                 if (id == null && pkg == null) {
                     BootOpen.noteOpened(this@MainActivity)
-                    delay(BOOT_STARTUP_GAP_MS)
-                    DiagLog.i("$reason: ${startup.size} startup apps launched; back to Aerial")
-                    openedAppSinceHome = false
-                    leftForAnApp = false
-                    returnToAerialAfterStartup(reason, taskId)
+                    if (lastLaunched != null) {
+                        DiagLog.i("$reason: ${startup.size} startup apps launched; staying on $lastLaunched")
+                    } else {
+                        DiagLog.i("$reason: no startup app could be opened")
+                    }
                     return@launch
                 }
                 delay(BOOT_STARTUP_GAP_MS)
@@ -631,7 +630,8 @@ class MainActivity : ComponentActivity() {
      * moment so their processes and services can start; Aerial then returns unless a single
      * foreground boot target is configured.
      */
-    private suspend fun launchBootStartupApps(pkgs: List<String>, reason: String) {
+    private suspend fun launchBootStartupApps(pkgs: List<String>, reason: String): String? {
+        var lastLaunched: String? = null
         pkgs.forEachIndexed { index, pkg ->
             val launch = runCatching {
                 (packageManager.getLeanbackLaunchIntentForPackage(pkg)
@@ -644,29 +644,10 @@ class MainActivity : ComponentActivity() {
             }
             DiagLog.i("$reason: startup ${index + 1}/${pkgs.size} opening $pkg")
             startPage(bareOnRewritingFirmware(launch))
+            lastLaunched = pkg
             delay(BOOT_STARTUP_GAP_MS)
         }
-    }
-
-    /**
-     * The last startup app leaves Aerial stopped, where Android may refuse a plain activity start.
-     * Home Guard can start it past that restriction; moving our own task is the next fallback.
-     */
-    private fun returnToAerialAfterStartup(reason: String, aerialTaskId: Int) {
-        if (HomeGuardService.bringAerialBack()) {
-            DiagLog.i("$reason: asked Home Guard to bring Aerial back after startup apps")
-            return
-        }
-        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-        val moved = activityManager != null && runCatching {
-            activityManager.moveTaskToFront(aerialTaskId, ActivityManager.MOVE_TASK_NO_USER_ACTION)
-        }.isSuccess
-        if (moved) {
-            DiagLog.i("$reason: moved Aerial task $aerialTaskId back to front")
-            return
-        }
-        DiagLog.i("$reason: Home Guard and task move unavailable; starting Aerial normally")
-        startPage(bringBackIntent(this))
+        return lastLaunched
     }
 
     /**
