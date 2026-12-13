@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import app.orchard.tv.MainActivity
+import app.orchard.tv.system.BootReadiness
 import app.orchard.tv.system.DiagLog
 import kotlin.concurrent.thread
 
@@ -18,6 +19,7 @@ class BootReceiver : BroadcastReceiver() {
         // Exported for the boot broadcasts only; anything else could use it to pull Aerial forward.
         val action = intent.action
         if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_LOCKED_BOOT_COMPLETED) return
+        if (action == Intent.ACTION_BOOT_COMPLETED) BootReadiness.noteCompleted(context)
         // Off the main thread: putting the guard back is settings, AccountManager and sync calls
         // into system_server, and the broadcast's timeout counts every one. XGIMI Z6X (Android 8)
         // sends LOCKED_BOOT_COMPLETED again when the screen locks, while the screensaver's film

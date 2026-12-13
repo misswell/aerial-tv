@@ -81,6 +81,7 @@ import app.orchard.tv.apps.SOURCE_KEY_PREFIX
 import app.orchard.tv.wallpaper.PhoneServer
 import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.system.BootOpen
+import app.orchard.tv.system.BootReadiness
 import app.orchard.tv.system.CecSwitch
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.system.FrameStats
@@ -461,6 +462,7 @@ class MainActivity : ComponentActivity() {
     // ---- The input the TV starts on (issue #25) ----
 
     private var bootSourceOpenedAt = Long.MIN_VALUE / 2
+    private var bootStartupWaiting = false
 
     /**
      * Woken with Aerial still in front (TCL keeps it through standby). Where the firmware killed
@@ -524,6 +526,10 @@ class MainActivity : ComponentActivity() {
             emptyList()
         }
         if (id == null && pkg == null && startup.isEmpty()) return
+        if (startup.isNotEmpty() && bootStartupWaiting) {
+            DiagLog.i("$reason: startup apps are already waiting for Home to settle")
+            return
+        }
         if (!again && SystemClock.elapsedRealtime() - bootSourceOpenedAt < 15_000) {
             // Said in the log: silent, it hid why the target stayed shut (issue #1725).
             DiagLog.i("$reason: ${id ?: pkg} was opened ${(SystemClock.elapsedRealtime() - bootSourceOpenedAt) / 1000} s ago; not again")
@@ -536,8 +542,14 @@ class MainActivity : ComponentActivity() {
         bootSourceOpenedAt = SystemClock.elapsedRealtime()
         lifecycleScope.launch {
             if (startup.isNotEmpty()) {
+                bootStartupWaiting = true
+                if (!awaitDesktopReadyForStartupApps()) {
+                    bootStartupWaiting = false
+                    return@launch
+                }
                 openedAppSinceHome = true
                 launchBootStartupApps(startup, reason)
+                bootStartupWaiting = false
                 if (id == null && pkg == null) {
                     BootOpen.noteOpened(this@MainActivity)
                     delay(BOOT_STARTUP_GAP_MS)
@@ -582,6 +594,36 @@ class MainActivity : ComponentActivity() {
             open(intent.second)
             if (again && id != null) nudgeVolumeAfterReopen()
         }
+    }
+
+    /**
+     * The startup list belongs after boot, not in the middle of it. Wait until Android has sent
+     * BOOT_COMPLETED and Aerial's Home has loaded, focused and painted, then give the firmware a
+     * short settling period. Other boot activities can still arrive with BOOT_COMPLETED, so losing
+     * focus restarts the wait instead of letting an app race Aerial's own startup.
+     */
+    private suspend fun awaitDesktopReadyForStartupApps(): Boolean {
+        val deadline = SystemClock.uptimeMillis() + BOOT_STARTUP_READY_TIMEOUT_MS
+        while (SystemClock.uptimeMillis() < deadline) {
+            val ready = BootReadiness.completedThisBoot(this) &&
+                vm.loaded && draws >= 2 && vm.resumed && hasWindowFocus()
+            if (ready) {
+                delay(BOOT_STARTUP_SETTLE_MS)
+                if (BootReadiness.completedThisBoot(this) &&
+                    vm.loaded && draws >= 2 && vm.resumed && hasWindowFocus()
+                ) {
+                    DiagLog.i("boot: Home is ready; starting the cold-boot app list")
+                    return true
+                }
+            }
+            delay(BOOT_STARTUP_POLL_MS)
+        }
+        DiagLog.i(
+            "boot: Home did not settle before startup apps; skipped " +
+                "(system=${BootReadiness.completedThisBoot(this)}, loaded=${vm.loaded}, " +
+                "draws=$draws, resumed=${vm.resumed}, focus=${hasWindowFocus()})",
+        )
+        return false
     }
 
     /**
@@ -1644,6 +1686,10 @@ class MainActivity : ComponentActivity() {
         private const val BOOT_APP_NETWORK_WAIT_MS = 20_000L
         /** Time each selected cold-boot app stays in front so its process and services can start. */
         private const val BOOT_STARTUP_GAP_MS = 1_500L
+        /** Let Aerial's Home finish loading and painting after system boot before opening apps. */
+        private const val BOOT_STARTUP_READY_TIMEOUT_MS = 2 * 60_000L
+        private const val BOOT_STARTUP_SETTLE_MS = 2_500L
+        private const val BOOT_STARTUP_POLL_MS = 250L
         /** The pre-mute came 2.4–2.8 s after the reopen on MiTV4-ANSM0 (issue #1337). */
         private const val REOPEN_VOLUME_NUDGE_MS = 4_000L
 
