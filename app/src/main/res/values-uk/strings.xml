@@ -178,7 +178,9 @@
     <string name="cc_inputs_pin">Показувати на головному екрані (будь-яка кількість)</string>
     <string name="cc_inputs_boot">Під час вмикання телевізора (одне)</string>
     <string name="cc_inputs_boot_none">Нічого, залишатися в Aerial</string>
-    <string name="cc_inputs_boot_hint">Перемикатися на це джерело під час вмикання телевізора або виходу зі сну. Кнопка «Додому» все одно повертає в Aerial.</string>
+    <string name="cc_inputs_boot_hint">Перемикатися на це джерело під час вмикання телевізора або виходу зі сну. Кнопка «Додому» все одно повертає в Aerial. Для кількох застосунків виберіть «Додати до запуску під час увімкнення».</string>
+    <string name="cc_startup_apps">Застосунки під час холодного запуску</string>
+    <string name="cc_startup_hint">Aerial запускає ці застосунки по черзі, потім повертається на головний екран. Натисніть тут, щоб вилучити; додавайте через меню плитки.</string>
     <string name="cc_inputs_pin_hint">Закріплені джерела з’являються плитками на початку головного екрана; виберіть одне, щоб одразу перемкнутися. Утримуйте плитку, щоб перемістити або прибрати її.</string>
     <string name="menu_unpin_source">Прибрати з головного екрана</string>
     <string name="menu_source_device">Підключений пристрій</string>
@@ -243,10 +245,15 @@
     <string name="st_peek_hint">З одним рядом верх другого ряду визирає з-під першого, показуючи, що нижче є ще. «Прихований» ховає його, доки ви не натиснете вниз.</string>
     <string name="menu_boot_on">Відкривати під час увімкнення ТБ</string>
     <string name="menu_boot_off">Не відкривати під час увімкнення ТБ</string>
+    <string name="menu_startup_on">Додати до запуску під час увімкнення</string>
+    <string name="menu_startup_off">Вилучити із запуску під час увімкнення</string>
     <string name="cc_boot">Під час увімкнення ТБ</string>
     <string name="notice_boot_on">%1$s відкриється під час увімкнення телевізора</string>
     <string name="notice_boot_switch">%1$s відкриється під час увімкнення телевізора замість %2$s</string>
     <string name="notice_boot_off">%1$s більше не відкриватиметься під час увімкнення телевізора</string>
+    <string name="notice_startup_on">%1$s додано до запуску під час увімкнення</string>
+    <string name="notice_startup_off">%1$s вилучено із запуску під час увімкнення</string>
+    <string name="notice_startup_all_off">Запуск під час увімкнення вимкнено</string>
     <string name="tile_stock_home">Головний екран ТБ</string>
     <string name="tile_xiaowei_call">Xiaowei Call</string>
     <string name="tile_kids">Дітям</string>

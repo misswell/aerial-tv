@@ -1051,6 +1051,10 @@ fun HomeScreen(
                     entry != null -> vm.chooseBootTarget(pkg = key.takeIf { it != AerialSettings.bootApp })
                 }
             },
+            onBootStartup = { key ->
+                vm.toggleBootStartup(key)
+                closeMenu()
+            },
             onSourceDevice = { id, device ->
                 closeMenu()
                 SourceLooks.chooseDevice(id, device)

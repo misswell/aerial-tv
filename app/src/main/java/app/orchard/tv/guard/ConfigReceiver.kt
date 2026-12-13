@@ -39,6 +39,9 @@ import kotlinx.coroutines.launch
  *                                   screensavers, as in Personalize; past the parental PIN, as ADB is)
  *   ... --ei preview_apps 3         (Home shows only its first 3 tiles until Aerial restarts, or 0;
  *                                   nothing is saved, for trying a nearly empty Home)
+ *   ... --es boot_apps pkg.one,pkg.two
+ *                                   (set the ordered cold-boot startup list; "" clears it)
+ *   ... --ez clear_boot_actions true  (clear both the cold-boot list and the single boot target)
  *   ... --ez check_update true      (look for a new version now, not within three hours)
  *   ... --ez update_test true       ("Download and Install" takes files/update-test.apk instead,
  *                                   until Aerial restarts; for trying an update before a release)
@@ -146,6 +149,18 @@ class ConfigReceiver : BroadcastReceiver() {
         if (intent.hasExtra("home_columns")) {
             AerialSettings.init(context)
             AerialSettings.chooseHomeColumns(intent.getIntExtra("home_columns", 5))
+        }
+        intent.getStringExtra("boot_apps")?.let { raw ->
+            AerialSettings.init(context)
+            AerialSettings.saveBootApps(raw.split(',', '\n'))
+            resultData = "boot_apps=" + AerialSettings.bootApps.joinToString(",")
+            return
+        }
+        if (intent.getBooleanExtra("clear_boot_actions", false)) {
+            AerialSettings.init(context)
+            AerialSettings.clearBootActions()
+            resultData = "boot_actions=cleared"
+            return
         }
         // ... --ez diag true / --ez mode_switch false / --ez soft_layer true   (see DiagLog;
         //                                 the last two apply the next time Home starts)

@@ -3308,6 +3308,24 @@ class HomeGuardService : AccessibilityService() {
             return true
         }
 
+        /** Brings Aerial back only when [pkg] is the last activity to come to the front. */
+        fun bringAerialBackIfInFront(pkg: String): Boolean {
+            val s = instance ?: return false
+            s.usageWorker.post {
+                val usageFront = s.frontByUsage()?.first
+                s.handler.post {
+                    if (s.destroyed || instance !== s) return@post
+                    val windowFront = s.lastWindow?.first
+                    DiagLog.i("guard: custom boot restore check: usage=$usageFront window=$windowFront")
+                    if (usageFront == pkg || windowFront == pkg) {
+                        DiagLog.i("guard: $pkg took the front during the custom boot window; bringing Aerial Custom back")
+                        s.goHome()
+                    }
+                }
+            }
+            return true
+        }
+
         /**
          * Whether [sleep] can put the TV to sleep: the guard is running, on Android 9+, where
          * GLOBAL_ACTION_LOCK_SCREEN exists. No other way is open to an app: the power key cannot be

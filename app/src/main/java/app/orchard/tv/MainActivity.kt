@@ -1,6 +1,7 @@
 package app.orchard.tv
 
 import app.orchard.tv.system.Receivers
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -484,7 +485,7 @@ class MainActivity : ComponentActivity() {
         if (SystemClock.elapsedRealtime() > 3 * 60 * 1000L) {
             // In the diagnostics: an app to start on that never opened at power-on (MiTV4-ANSM0,
             // Android 6.0.1, issue #1009) may be Home created later than this.
-            if (AerialSettings.bootSource != null || AerialSettings.bootApp != null) {
+            if (AerialSettings.hasBootActions) {
                 DiagLog.i("boot target: Home first created ${SystemClock.elapsedRealtime() / 1000} s after boot, too late to open it")
             }
             return false
@@ -503,14 +504,26 @@ class MainActivity : ComponentActivity() {
      */
     /** [again]: the target was opened and then covered at once (Home Guard's EXTRA_REOPEN_BOOT). */
     private fun openBootSource(reason: String, again: Boolean = false) {
-        val id = AerialSettings.bootSource
-        val pkg = AerialSettings.bootApp
-        if (id == null && pkg == null) return
-        // In Kids and Elders mode only what the mode shows.
-        if (Restricted.active && (pkg ?: (SOURCE_KEY_PREFIX + id)) !in Restricted.allowed) {
-            DiagLog.i("$reason: ${id ?: pkg} is not in Kids mode; not opening it")
-            return
+        val requestedId = AerialSettings.bootSource
+        val requestedPkg = AerialSettings.bootApp
+        val id = requestedId?.takeIf { !Restricted.active || SOURCE_KEY_PREFIX + it in Restricted.allowed }
+        val pkg = requestedPkg?.takeIf { !Restricted.active || it in Restricted.allowed }
+        if (Restricted.active && requestedId != null && id == null) {
+            DiagLog.i("$reason: ${SOURCE_KEY_PREFIX + requestedId} is not in Kids mode; not opening it")
         }
+        if (Restricted.active && requestedPkg != null && pkg == null) {
+            DiagLog.i("$reason: $requestedPkg is not in Kids mode; not opening it")
+        }
+        val startup = if (reason == "boot" && !again) {
+            AerialSettings.bootAppsForLaunch(
+                AerialSettings.bootApps,
+                pkg,
+                Restricted.allowed.takeIf { Restricted.active },
+            )
+        } else {
+            emptyList()
+        }
+        if (id == null && pkg == null && startup.isEmpty()) return
         if (!again && SystemClock.elapsedRealtime() - bootSourceOpenedAt < 15_000) {
             // Said in the log: silent, it hid why the target stayed shut (issue #1725).
             DiagLog.i("$reason: ${id ?: pkg} was opened ${(SystemClock.elapsedRealtime() - bootSourceOpenedAt) / 1000} s ago; not again")
@@ -522,6 +535,20 @@ class MainActivity : ComponentActivity() {
         }
         bootSourceOpenedAt = SystemClock.elapsedRealtime()
         lifecycleScope.launch {
+            if (startup.isNotEmpty()) {
+                openedAppSinceHome = true
+                launchBootStartupApps(startup, reason)
+                if (id == null && pkg == null) {
+                    BootOpen.noteOpened(this@MainActivity)
+                    delay(BOOT_STARTUP_GAP_MS)
+                    DiagLog.i("$reason: ${startup.size} startup apps launched; back to Aerial")
+                    openedAppSinceHome = false
+                    leftForAnApp = false
+                    returnToAerialAfterStartup(reason, taskId)
+                    return@launch
+                }
+                delay(BOOT_STARTUP_GAP_MS)
+            }
             // An app opens from its own entry at once: listing every app took 6.5 s at power-on on
             // Xiaomi MiTV-MFTR0 once Aerial came up earlier in the boot, all of it on PatchWall's
             // heels. Inputs and Aerial's own tiles (AppCatalog.shortcuts) only Home lists.
@@ -555,6 +582,49 @@ class MainActivity : ComponentActivity() {
             open(intent.second)
             if (again && id != null) nudgeVolumeAfterReopen()
         }
+    }
+
+    /**
+     * Opens selected apps once after a cold boot, in the order chosen on Home. They run for a
+     * moment so their processes and services can start; Aerial then returns unless a single
+     * foreground boot target is configured.
+     */
+    private suspend fun launchBootStartupApps(pkgs: List<String>, reason: String) {
+        pkgs.forEachIndexed { index, pkg ->
+            val launch = runCatching {
+                (packageManager.getLeanbackLaunchIntentForPackage(pkg)
+                    ?: packageManager.getLaunchIntentForPackage(pkg))
+                    ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            }.getOrNull()
+            if (launch == null) {
+                DiagLog.i("$reason: startup ${index + 1}/${pkgs.size} $pkg has no launch entry")
+                return@forEachIndexed
+            }
+            DiagLog.i("$reason: startup ${index + 1}/${pkgs.size} opening $pkg")
+            startPage(bareOnRewritingFirmware(launch))
+            delay(BOOT_STARTUP_GAP_MS)
+        }
+    }
+
+    /**
+     * The last startup app leaves Aerial stopped, where Android may refuse a plain activity start.
+     * Home Guard can start it past that restriction; moving our own task is the next fallback.
+     */
+    private fun returnToAerialAfterStartup(reason: String, aerialTaskId: Int) {
+        if (HomeGuardService.bringAerialBack()) {
+            DiagLog.i("$reason: asked Home Guard to bring Aerial back after startup apps")
+            return
+        }
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val moved = activityManager != null && runCatching {
+            activityManager.moveTaskToFront(aerialTaskId, ActivityManager.MOVE_TASK_NO_USER_ACTION)
+        }.isSuccess
+        if (moved) {
+            DiagLog.i("$reason: moved Aerial task $aerialTaskId back to front")
+            return
+        }
+        DiagLog.i("$reason: Home Guard and task move unavailable; starting Aerial normally")
+        startPage(bringBackIntent(this))
     }
 
     /**
@@ -1572,6 +1642,8 @@ class MainActivity : ComponentActivity() {
 
         /** How long the app the TV starts on waits for a network at most. */
         private const val BOOT_APP_NETWORK_WAIT_MS = 20_000L
+        /** Time each selected cold-boot app stays in front so its process and services can start. */
+        private const val BOOT_STARTUP_GAP_MS = 1_500L
         /** The pre-mute came 2.4–2.8 s after the reopen on MiTV4-ANSM0 (issue #1337). */
         private const val REOPEN_VOLUME_NUDGE_MS = 4_000L
 

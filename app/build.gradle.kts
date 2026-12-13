@@ -10,17 +10,24 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val aerialCustom = providers.gradleProperty("aerialCustom").isPresent
+
 android {
     namespace = "app.orchard.tv"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.orchard.tv"
+        applicationId = if (aerialCustom) "app.orchard.tv.custom" else "app.orchard.tv"
         // Android 5.0. Compose 1.10 and later need 6.0, so the Compose BOM below stays on 1.9.
         minSdk = 21
         targetSdk = 34
         versionCode = 187
-        versionName = "2.29"
+        versionName = if (aerialCustom) "2.29-custom" else "2.29"
+        buildConfigField("boolean", "CUSTOM", aerialCustom.toString())
+        manifestPlaceholders["appLabel"] = if (aerialCustom) "@string/app_name_custom" else "@string/app_name"
+        manifestPlaceholders["guardLabel"] = if (aerialCustom) "@string/guard_name_custom" else "@string/guard_name"
+        resValue("string", "revival_account_type", if (aerialCustom) "app.orchard.tv.custom" else "app.orchard.tv")
+        resValue("string", "revival_account_label", if (aerialCustom) "Aerial Custom Home Guard" else "Aerial Home Guard")
         // `./gradlew -Pdiag ...`: a build for one reporter's TV whose logcat shows no app lines;
         // see system/DiagLog.kt.
         val diag = project.hasProperty("diag")

@@ -178,7 +178,9 @@
     <string name="cc_inputs_pin">Басты экранда көрсету (кез келген саны)</string>
     <string name="cc_inputs_boot">Теледидар қосылғанда (біреу)</string>
     <string name="cc_inputs_boot_none">Ештеңе, Aerial-де қалу</string>
-    <string name="cc_inputs_boot_hint">Теледидар қосылғанда немесе күту режимінен шыққанда осы көзге ауысу. «Басты бет» бәрібір Aerial-ге қайтарады.</string>
+    <string name="cc_inputs_boot_hint">Теледидар қосылғанда немесе күту режимінен шыққанда осы көзге ауысу. «Басты бет» бәрібір Aerial-ге қайтарады. Бірнеше қолданба үшін «Қосылу кезінде іске қосуға қосу» тармағын таңдаңыз.</string>
+    <string name="cc_startup_apps">Суық қосу кезіндегі қолданбалар</string>
+    <string name="cc_startup_hint">Aerial бұл қолданбаларды ретімен ашып, содан кейін басты экранға оралады. Жою үшін осында басыңыз; қосу үшін плитка мәзірін пайдаланыңыз.</string>
     <string name="cc_inputs_pin_hint">Бекітілген көздер басты экранның басында тақтайшалар болып пайда болады; бірден ауысу үшін біреуін таңдаңыз. Жылжыту немесе алып тастау үшін тақтайшаны ұзақ басыңыз.</string>
     <string name="menu_unpin_source">Басты экраннан алып тастау</string>
     <string name="menu_source_device">Қосылған құрылғы</string>
@@ -243,10 +245,15 @@
     <string name="st_peek_hint">Бір қатар болғанда екінші қатардың жоғарғы жиегі біріншінің астынан көрініп, төменде тағы бар екенін білдіреді. «Жасырын» төмен басқанша оны көрсетпейді.</string>
     <string name="menu_boot_on">Теледидар қосылғанда ашу</string>
     <string name="menu_boot_off">Теледидар қосылғанда ашпау</string>
+    <string name="menu_startup_on">Қосылу кезінде іске қосуға қосу</string>
+    <string name="menu_startup_off">Қосылу кезінде іске қосудан алу</string>
     <string name="cc_boot">Теледидар қосылғанда</string>
     <string name="notice_boot_on">Теледидар қосылғанда %1$s ашылады</string>
     <string name="notice_boot_switch">Теледидар қосылғанда %2$s орнына %1$s ашылады</string>
     <string name="notice_boot_off">Теледидар қосылғанда %1$s енді ашылмайды</string>
+    <string name="notice_startup_on">%1$s қосылу кезінде іске қосуға қосылды</string>
+    <string name="notice_startup_off">%1$s қосылу кезінде іске қосудан алынды</string>
+    <string name="notice_startup_all_off">Қосылу кезінде іске қосу өшірілді</string>
     <string name="tile_stock_home">ТД басты экраны</string>
     <string name="tile_xiaowei_call">Xiaowei Call</string>
     <string name="tile_kids">Балаларға</string>

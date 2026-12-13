@@ -109,6 +109,13 @@ object AerialSettings {
     var bootApp by mutableStateOf<String?>(null); private set
 
     /**
+     * Apps to launch once after a cold boot, in this order. Unlike [bootApp], these are prestarted
+     * and Aerial comes back in front afterwards, so several services can warm up without choosing
+     * which app should remain on screen.
+     */
+    var bootApps by mutableStateOf<List<String>>(emptyList()); private set
+
+    /**
      * Only the top row on Home, low on the screen, so the wallpaper (a family photo) shows above it,
      * as tvOS does under a full-screen top shelf. The rest of the grid is one press down.
      */
@@ -246,6 +253,7 @@ object AerialSettings {
         cecSwitch = prefs.getBoolean("cec_switch", false)
         bootSource = prefs.getString("boot_source", null)
         bootApp = prefs.getString("boot_app", null)
+        bootApps = parseBootApps(prefs.getString("boot_apps", null))
         pinHash = prefs.getString("pin_hash", null)
         pinSet = pinHash != null
         pinArrows = prefs.getBoolean("pin_arrows", false)
@@ -285,11 +293,58 @@ object AerialSettings {
     fun chooseBootApp(pkg: String?) {
         bootApp = pkg
         bootSource = null
+        if (pkg != null && pkg in bootApps) saveBootApps(bootApps - pkg)
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("boot_app", pkg).remove("boot_source") }
     }
 
+    /** Adds [pkg] to the end of the cold-boot startup order, or removes it. */
+    fun toggleBootApp(pkg: String): Boolean {
+        val next = toggledBootApps(bootApps, pkg)
+        saveBootApps(next)
+        return pkg in next
+    }
+
+    fun saveBootApps(pkgs: List<String>) {
+        val next = pkgs.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        bootApps = next
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putString("boot_apps", next.joinToString("\n"))
+        }
+    }
+
+    /** Stops both the single boot target and the ordered cold-boot startup list. */
+    fun clearBootActions() {
+        bootSource = null
+        bootApp = null
+        bootApps = emptyList()
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            remove("boot_source").remove("boot_app").remove("boot_apps")
+        }
+    }
+
+    /**
+     * The ordered startup list after [pkg] is added or removed. Kept separate from storage so
+     * ordering and de-duplication can be tested without Android preferences.
+     */
+    internal fun toggledBootApps(pkgs: List<String>, pkg: String): List<String> =
+        if (pkg in pkgs) pkgs - pkg else pkgs + pkg
+
+    /** The saved list, in selection order, without blanks or duplicates. */
+    internal fun parseBootApps(value: String?): List<String> =
+        value.orEmpty().split('\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+    /**
+     * The prestart list for one boot. A single foreground target is launched separately, and Kids
+     * and Elders mode may launch only the apps it already shows; null [allowed] means unrestricted.
+     */
+    internal fun bootAppsForLaunch(pkgs: List<String>, targetPkg: String?, allowed: Collection<String>?): List<String> =
+        pkgs.filter { it != targetPkg }.filter { allowed == null || it in allowed }
+
     /** Something opens when the TV is switched on. */
     val hasBootTarget: Boolean get() = bootSource != null || bootApp != null
+
+    /** Whether anything at all should run after a cold boot. */
+    val hasBootActions: Boolean get() = hasBootTarget || bootApps.isNotEmpty()
 
     val locked: Boolean get() = pinSet && SystemClock.elapsedRealtime() > unlockedUntil
 

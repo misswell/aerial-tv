@@ -932,7 +932,7 @@ private fun InputSettingsPage(vm: HomeViewModel, takeFocus: Boolean) {
         BasicText(stringResource(R.string.cc_inputs_boot), style = Type.Callout, modifier = Modifier.padding(start = 14.dp, bottom = 6.dp))
         ChoiceRow(
             text = stringResource(R.string.cc_inputs_boot_none),
-            selected = !AerialSettings.hasBootTarget,
+            selected = !AerialSettings.hasBootActions,
             focusRequester = null,
             onClick = { vm.chooseBootTarget() },
         )
@@ -958,6 +958,27 @@ private fun InputSettingsPage(vm: HomeViewModel, takeFocus: Boolean) {
             style = Type.Caption,
             modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp),
         )
+        if (AerialSettings.bootApps.isNotEmpty()) {
+            Spacer(Modifier.height(18.dp))
+            BasicText(
+                stringResource(R.string.cc_startup_apps),
+                style = Type.Callout,
+                modifier = Modifier.padding(start = 14.dp, bottom = 6.dp),
+            )
+            AerialSettings.bootApps.forEachIndexed { index, pkg ->
+                ChoiceRow(
+                    text = "${index + 1}. ${vm.entry(pkg)?.label ?: pkg}",
+                    selected = true,
+                    focusRequester = null,
+                    onClick = { vm.toggleBootStartup(pkg) },
+                )
+            }
+            BasicText(
+                stringResource(R.string.cc_startup_hint),
+                style = Type.Caption,
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp),
+            )
+        }
 
         // A device switching itself on over HDMI-CEC takes the TV (issue #1020); off unless chosen.
         Spacer(Modifier.height(18.dp))

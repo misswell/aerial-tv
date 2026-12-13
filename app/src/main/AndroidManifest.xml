@@ -76,7 +76,7 @@
     <!-- largeHeap: up to Android 7 bitmaps live on the Java heap, and LeTV X3-55 Pro (Android 5.0.1)
          ran out of it drawing Home (issue #328). -->
     <application
-        android:label="@string/app_name"
+        android:label="${appLabel}"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/banner"
         android:theme="@style/Theme.Aerial"
@@ -94,7 +94,7 @@
              Not in recent apps: where the firmware keeps Home for itself, Aerial's task is a standard
              one and showed as a card first in the list that switched to nothing (MiTV-MFTR0, #324). -->
         <activity
-            android:name=".MainActivity"
+            android:name="app.orchard.tv.MainActivity"
             android:exported="true"
             android:directBootAware="true"
             android:launchMode="singleTask"
@@ -129,7 +129,7 @@
         </provider>
 
         <receiver
-            android:name=".guard.BootReceiver"
+            android:name="app.orchard.tv.guard.BootReceiver"
             android:directBootAware="true"
             android:exported="true">
             <intent-filter>
@@ -139,7 +139,7 @@
         </receiver>
 
         <service
-            android:name=".dream.AerialDream"
+            android:name="app.orchard.tv.dream.AerialDream"
             android:label="@string/app_name"
             android:exported="true"
             android:permission="android.permission.BIND_DREAM_SERVICE">
@@ -150,22 +150,22 @@
         </service>
 
         <receiver
-            android:name=".update.UpdateResult"
+            android:name="app.orchard.tv.update.UpdateResult"
             android:exported="false" />
 
         <receiver
-            android:name=".guard.ConfigReceiver"
+            android:name="app.orchard.tv.guard.ConfigReceiver"
             android:exported="true"
             android:permission="android.permission.WRITE_SECURE_SETTINGS">
             <intent-filter>
-                <action android:name="app.orchard.tv.CONFIG" />
+                <action android:name="${applicationId}.CONFIG" />
             </intent-filter>
         </receiver>
 
         <service
-            android:name=".guard.RevivalListener"
+            android:name="app.orchard.tv.guard.RevivalListener"
             android:directBootAware="true"
-            android:label="@string/guard_name"
+            android:label="${guardLabel}"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
@@ -174,7 +174,7 @@
         </service>
 
         <service
-            android:name=".guard.RevivalSyncService"
+            android:name="app.orchard.tv.guard.RevivalSyncService"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.content.SyncAdapter" />
@@ -185,7 +185,7 @@
         </service>
 
         <service
-            android:name=".guard.RevivalAccountService"
+            android:name="app.orchard.tv.guard.RevivalAccountService"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.accounts.AccountAuthenticator" />
@@ -196,9 +196,9 @@
         </service>
 
         <service
-            android:name=".guard.HomeGuardService"
+            android:name="app.orchard.tv.guard.HomeGuardService"
             android:directBootAware="true"
-            android:label="@string/guard_name"
+            android:label="${guardLabel}"
             android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>

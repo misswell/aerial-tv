@@ -91,6 +91,9 @@ object Updates {
         started = true
         appContext = context.applicationContext
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // The custom package is not the official Aerial package, so an official APK can never
+        // replace it. Leave its update state empty instead of advertising an install that fails.
+        if (!canInstall(context)) return
         available = prefs.getString("latest", null)?.takeIf { newer(it, current) }
         checker = UpdateCheck(
             scope = scope,
@@ -229,7 +232,7 @@ object Updates {
     private const val PACKAGE = "app.orchard.tv"
 
     /** Whether this copy can update itself from the release at all. */
-    fun canInstall(context: Context): Boolean = context.packageName == PACKAGE
+    fun canInstall(context: Context): Boolean = !BuildConfig.CUSTOM && context.packageName == PACKAGE
 
     /**
      * Downloads this flavor's APK of the latest release and installs it. Android 9 and later, a

@@ -18,6 +18,7 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
 import android.util.Log
+import app.orchard.tv.BuildConfig
 import app.orchard.tv.MainActivity
 import app.orchard.tv.dream.AerialDream
 import app.orchard.tv.settings.AerialSettings
@@ -60,6 +61,22 @@ object GuardSetup {
     private const val KEY_KEEP_ADB = "keep_adb"
     private const val KEY_KEEP_ADB_ENDED = "keep_adb_ended"
     private const val ENABLED_LISTENERS = "enabled_notification_listeners"
+
+    /**
+     * The custom build and the official app are installed side by side. Both boot receivers claim
+     * the Home key, and the official guard can otherwise take Aerial Custom's place after startup
+     * apps have run. Remove only the official app's two registrations; keep iFly and every other
+     * service untouched.
+     */
+    private const val CUSTOM_PACKAGE = "app.orchard.tv.custom"
+    private const val OFFICIAL_PACKAGE = "app.orchard.tv"
+    private const val OFFICIAL_GUARD = "$OFFICIAL_PACKAGE/$OFFICIAL_PACKAGE.guard.HomeGuardService"
+    private const val OFFICIAL_LISTENER = "$OFFICIAL_PACKAGE/$OFFICIAL_PACKAGE.guard.RevivalListener"
+    private val OFFICIAL_CLEANUP_DELAYS_MS = longArrayOf(0L, 10_000L, 20_000L, 35_000L)
+    private val CUSTOM_BOOT_RESTORE_CHECKS_MS = longArrayOf(55_000L, 75_000L, 100_000L)
+    private val officialCleanupHandler by lazy { Handler(Looper.getMainLooper()) }
+    @Volatile private var officialCleanupScheduled = false
+    @Volatile private var officialGuardWatch: ContentObserver? = null
 
     /** When [ensureAdbListening] may still act: only boot shows the lying setting (issue #454). */
     private const val ADB_BOOT_WINDOW_MS = 3 * 60_000L
@@ -956,6 +973,7 @@ object GuardSetup {
         ensureAdb(context)
         watchEnabledList(context)
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return false
+        suppressOfficialGuard(context)
         restoreReceivers(context)
         keepScreensaver(context)
         RevivalSync.ensure(context)
@@ -997,4 +1015,84 @@ object GuardSetup {
             !alreadyOn
         }.onFailure { Log.w(TAG, "could not re-enable Home Guard", it) }.getOrDefault(false)
     }
+
+    /**
+     * Official Aerial's BootReceiver adds its guard after boot even when Custom already owns Home.
+     * Android 8 shell cannot disable another package's component, but both apps hold
+     * WRITE_SECURE_SETTINGS, so Custom can remove just the official entries. Run once in the boot
+     * window after the official receiver and its delayed checks have had time to finish.
+     */
+    private fun suppressOfficialGuard(context: Context) {
+        if (!BuildConfig.CUSTOM || context.packageName != CUSTOM_PACKAGE) return
+        synchronized(this) {
+            if (officialCleanupScheduled) return
+            officialCleanupScheduled = true
+        }
+        val app = context.applicationContext
+        val watch = object : ContentObserver(officialCleanupHandler) {
+            override fun onChange(selfChange: Boolean) {
+                // Official Aerial can add its guard again when its process later runs.
+                officialCleanupHandler.postDelayed({ removeOfficialGuardEntries(app) }, 250L)
+            }
+        }
+        runCatching {
+            app.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+                false,
+                watch,
+            )
+            app.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(ENABLED_LISTENERS),
+                false,
+                watch,
+            )
+            officialGuardWatch = watch
+        }.onFailure {
+            Log.w(TAG, "could not watch for the official Aerial guard", it)
+        }
+        for (delay in OFFICIAL_CLEANUP_DELAYS_MS) {
+            officialCleanupHandler.postDelayed({ removeOfficialGuardEntries(app) }, delay)
+        }
+        for (delay in CUSTOM_BOOT_RESTORE_CHECKS_MS) {
+            officialCleanupHandler.postDelayed({
+                // Official Aerial's late BOOT_COMPLETED flow can still open its own Home after the
+                // startup apps have finished, even once its guard is gone.
+                HomeGuardService.bringAerialBackIfInFront(OFFICIAL_PACKAGE)
+            }, delay)
+        }
+    }
+
+    private fun removeOfficialGuardEntries(context: Context) {
+        val resolver = context.contentResolver
+        runCatching {
+            val currentGuard = Settings.Secure.getString(
+                resolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            ).orEmpty()
+            val guards = currentGuard.split(':').filter { it.isNotBlank() }
+            val cleanedGuards = withoutOfficialGuardEntries(guards)
+            if (cleanedGuards != guards) {
+                Settings.Secure.putString(
+                    resolver,
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                    cleanedGuards.joinToString(":"),
+                )
+                Log.i(TAG, "removed official Aerial Home Guard; kept ${cleanedGuards.size} other services")
+            }
+
+            val currentListeners = Settings.Secure.getString(resolver, ENABLED_LISTENERS).orEmpty()
+            val listeners = currentListeners.split(':').filter { it.isNotBlank() }
+            val cleanedListeners = withoutOfficialListenerEntries(listeners)
+            if (cleanedListeners != listeners) {
+                Settings.Secure.putString(resolver, ENABLED_LISTENERS, cleanedListeners.joinToString(":"))
+                Log.i(TAG, "removed official Aerial notification listener")
+            }
+        }.onFailure { Log.w(TAG, "could not remove the official Aerial guard", it) }
+    }
+
+    internal fun withoutOfficialGuardEntries(entries: List<String>): List<String> =
+        entries.filter { it != OFFICIAL_GUARD }
+
+    internal fun withoutOfficialListenerEntries(entries: List<String>): List<String> =
+        entries.filter { it != OFFICIAL_LISTENER }
 }

@@ -160,6 +160,8 @@ fun AppMenu(
     onResetIcon: (String) -> Unit,
     /** Opens [AppEntry.key] when the TV is switched on, or stops opening it. */
     onBootTarget: (String) -> Unit,
+    /** Adds [AppEntry.key] to the ordered cold-boot startup list, or removes it. */
+    onBootStartup: (String) -> Unit,
     /** What is plugged into a pinned input, by its input id; null puts the input's own tile back. */
     onSourceDevice: (String, SourceDevice?) -> Unit,
     /** Into folder id, or a new folder when null. */
@@ -270,6 +272,16 @@ fun AppMenu(
                                 stringResource(if (boots) R.string.menu_boot_off else R.string.menu_boot_on),
                                 { onBootTarget(shownApp.key) },
                             )
+                            if (shownApp.source == null && shownApp.shortcut == null && folder == null) {
+                                val starts = shownApp.key in AerialSettings.bootApps
+                                MenuRow(
+                                    if (starts) Glyph.Check else Glyph.Play,
+                                    stringResource(
+                                        if (starts) R.string.menu_startup_off else R.string.menu_startup_on,
+                                    ),
+                                    { onBootStartup(shownApp.key) },
+                                )
+                            }
                             if (shownApp.removable) {
                                 MenuRow(Glyph.Trash, stringResource(R.string.menu_uninstall), { onUninstall(shownApp.key) }, destructive = true)
                             }

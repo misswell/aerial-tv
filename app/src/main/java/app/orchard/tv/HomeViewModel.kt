@@ -533,6 +533,15 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun chooseBootTarget(pkg: String? = null, sourceId: String? = null) {
         val before = bootTargetLabel()
+        if (pkg == null && sourceId == null) {
+            val startupCount = AerialSettings.bootApps.size
+            AerialSettings.clearBootActions()
+            when {
+                before != null -> notify(context.getString(R.string.notice_boot_off, before))
+                startupCount > 0 -> notify(context.getString(R.string.notice_startup_all_off), Glyph.Play)
+            }
+            return
+        }
         if (pkg != null) AerialSettings.chooseBootApp(pkg) else AerialSettings.chooseBootSource(sourceId)
         val after = bootTargetLabel()
         when {
@@ -540,6 +549,19 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             before != null && before != after -> notify(context.getString(R.string.notice_boot_switch, after, before))
             else -> notify(context.getString(R.string.notice_boot_on, after))
         }
+    }
+
+    /** Adds an app to the ordered cold-boot prestart list, or removes it. */
+    fun toggleBootStartup(pkg: String) {
+        val label = entry(pkg)?.label ?: hiddenApps.firstOrNull { it.key == pkg }?.label ?: pkg
+        val added = AerialSettings.toggleBootApp(pkg)
+        notify(
+            context.getString(
+                if (added) R.string.notice_startup_on else R.string.notice_startup_off,
+                label,
+            ),
+            Glyph.Play,
+        )
     }
 
     /** Takes [source] out of the inputs list, and off Home, or puts it back (issues #279 #744). */

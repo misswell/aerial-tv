@@ -178,7 +178,9 @@
     <string name="cc_inputs_pin">Показывать на главном экране (любое число)</string>
     <string name="cc_inputs_boot">При включении телевизора (один)</string>
     <string name="cc_inputs_boot_none">Ничего, оставаться в Aerial</string>
-    <string name="cc_inputs_boot_hint">Переключаться на этот источник при включении телевизора или выходе из ожидания. Кнопка «Домой» по-прежнему возвращает в Aerial.</string>
+    <string name="cc_inputs_boot_hint">Переключаться на этот источник при включении телевизора или выходе из ожидания. Кнопка «Домой» по-прежнему возвращает в Aerial. Для нескольких приложений выберите «Добавить в запуск при включении».</string>
+    <string name="cc_startup_apps">Приложения при холодном запуске</string>
+    <string name="cc_startup_hint">Aerial запускает эти приложения по порядку, затем возвращается на главный экран. Нажмите здесь, чтобы удалить; добавляйте через меню плитки.</string>
     <string name="cc_inputs_pin_hint">Закреплённые источники появляются плитками в начале главного экрана; выберите одну, чтобы сразу переключиться. Удерживайте плитку, чтобы переместить или убрать её.</string>
     <string name="menu_unpin_source">Убрать с главного экрана</string>
     <string name="menu_source_device">Подключённое устройство</string>
@@ -243,10 +245,15 @@
     <string name="st_peek_hint">При одном ряде верх второго ряда выглядывает под первым, показывая, что ниже есть ещё. «Скрыт» прячет его, пока вы не нажмёте вниз.</string>
     <string name="menu_boot_on">Открывать при включении ТВ</string>
     <string name="menu_boot_off">Не открывать при включении ТВ</string>
+    <string name="menu_startup_on">Добавить в запуск при включении</string>
+    <string name="menu_startup_off">Убрать из запуска при включении</string>
     <string name="cc_boot">При включении ТВ</string>
     <string name="notice_boot_on">%1$s откроется при включении телевизора</string>
     <string name="notice_boot_switch">%1$s откроется при включении телевизора вместо %2$s</string>
     <string name="notice_boot_off">%1$s больше не будет открываться при включении телевизора</string>
+    <string name="notice_startup_on">%1$s добавлено в запуск при включении</string>
+    <string name="notice_startup_off">%1$s удалено из запуска при включении</string>
+    <string name="notice_startup_all_off">Запуск при включении выключен</string>
     <string name="tile_stock_home">Главный экран ТВ</string>
     <string name="tile_xiaowei_call">Xiaowei Call</string>
     <string name="tile_kids">Детям</string>

@@ -185,7 +185,9 @@
     <string name="cc_inputs_pin">显示在主屏幕（可多选）</string>
     <string name="cc_inputs_boot">开机时打开（选一个）</string>
     <string name="cc_inputs_boot_none">不打开，停在 Aerial</string>
-    <string name="cc_inputs_boot_hint">电视开机或从待机唤醒时，直接切到这个信号源。按主页键仍会回到 Aerial。想开机直接打开某个 App（比如直播 App），在主屏幕上长按它，选「开机时打开」。</string>
+    <string name="cc_inputs_boot_hint">电视开机或从待机唤醒时，直接切到这个信号源。按主页键仍会回到 Aerial。想开机直接打开某个 App（比如直播 App），在主屏幕上长按它，选「开机时打开」。需要启动多个 App 时，选「加入开机预启动」。</string>
+    <string name="cc_startup_apps">开机预启动 App</string>
+    <string name="cc_startup_hint">开机时按此顺序逐个启动，然后回到 Aerial。点这里可移除；在 App 长按菜单中添加。</string>
     <string name="cc_inputs_pin_hint">选中的信号源会作为磁贴出现在主屏幕最前面，按一下直接切换过去。长按磁贴可以移动或移除。</string>
     <string name="menu_unpin_source">从主屏幕移除</string>
     <string name="menu_source_device">接入的设备</string>
@@ -250,10 +252,15 @@
     <string name="st_peek_hint">单排时，第一排下面露出第二排的上沿，提示下面还有 App。选「不露出」时，按下键才出现。</string>
     <string name="menu_boot_on">开机时打开</string>
     <string name="menu_boot_off">开机时不再打开</string>
+    <string name="menu_startup_on">加入开机预启动</string>
+    <string name="menu_startup_off">移出开机预启动</string>
     <string name="cc_boot">开机时打开</string>
     <string name="notice_boot_on">开机时会打开「%1$s」</string>
     <string name="notice_boot_switch">开机时改为打开「%1$s」，不再打开「%2$s」</string>
     <string name="notice_boot_off">开机时不再打开「%1$s」</string>
+    <string name="notice_startup_on">已将「%1$s」加入开机预启动</string>
+    <string name="notice_startup_off">已将「%1$s」移出开机预启动</string>
+    <string name="notice_startup_all_off">已关闭开机预启动</string>
     <string name="tile_stock_home">原桌面</string>
     <string name="tile_xiaowei_call">小微畅聊</string>
     <string name="tile_kids">儿童</string>
