@@ -1,8 +1,10 @@
 package app.orchard.tv.guard
 
 import android.Manifest
+import android.accounts.Account
 import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -70,6 +72,8 @@ object GuardSetup {
      */
     private const val CUSTOM_PACKAGE = "app.orchard.tv.custom"
     private const val OFFICIAL_PACKAGE = "app.orchard.tv"
+    private const val OFFICIAL_ACCOUNT_NAME = "Aerial"
+    private const val REVIVAL_SYNC_AUTHORITY = "settings"
     private const val OFFICIAL_GUARD = "$OFFICIAL_PACKAGE/$OFFICIAL_PACKAGE.guard.HomeGuardService"
     private const val OFFICIAL_LISTENER = "$OFFICIAL_PACKAGE/$OFFICIAL_PACKAGE.guard.RevivalListener"
     private val OFFICIAL_CLEANUP_DELAYS_MS = longArrayOf(0L, 10_000L, 20_000L, 35_000L)
@@ -1063,6 +1067,7 @@ object GuardSetup {
     }
 
     private fun removeOfficialGuardEntries(context: Context) {
+        disableOfficialRevivalSync(context)
         val resolver = context.contentResolver
         runCatching {
             val currentGuard = Settings.Secure.getString(
@@ -1088,6 +1093,34 @@ object GuardSetup {
                 Log.i(TAG, "removed official Aerial notification listener")
             }
         }.onFailure { Log.w(TAG, "could not remove the official Aerial guard", it) }
+    }
+
+    /**
+     * The official Aerial's account only schedules its own RevivalSyncService. Android only permits
+     * its authenticator or the system to remove that account, but Custom may change the sync state
+     * with WRITE_SYNC_SETTINGS. Disable only the official account on the settings authority so the
+     * competing revival loop cannot wake its guard. Custom's own account is untouched.
+     */
+    private fun disableOfficialRevivalSync(context: Context) {
+        if (!BuildConfig.CUSTOM || context.packageName != CUSTOM_PACKAGE) return
+        runCatching {
+            val account = Account(OFFICIAL_ACCOUNT_NAME, OFFICIAL_PACKAGE)
+            if (ContentResolver.getIsSyncable(account, REVIVAL_SYNC_AUTHORITY) != 0) {
+                ContentResolver.setIsSyncable(account, REVIVAL_SYNC_AUTHORITY, 0)
+                Log.i(TAG, "disabled official Aerial revival sync")
+            }
+            if (ContentResolver.getSyncAutomatically(account, REVIVAL_SYNC_AUTHORITY)) {
+                ContentResolver.setSyncAutomatically(account, REVIVAL_SYNC_AUTHORITY, false)
+                Log.i(TAG, "disabled official Aerial automatic revival sync")
+            }
+            ContentResolver.cancelSync(account, REVIVAL_SYNC_AUTHORITY)
+            Log.i(
+                TAG,
+                "official Aerial revival sync disabled: syncable=" +
+                    "${ContentResolver.getIsSyncable(account, REVIVAL_SYNC_AUTHORITY)}, " +
+                    "automatic=${ContentResolver.getSyncAutomatically(account, REVIVAL_SYNC_AUTHORITY)}",
+            )
+        }.onFailure { Log.w(TAG, "could not disable the official Aerial revival sync", it) }
     }
 
     internal fun withoutOfficialGuardEntries(entries: List<String>): List<String> =

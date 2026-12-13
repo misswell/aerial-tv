@@ -34,6 +34,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
+import app.orchard.tv.BuildConfig
 import app.orchard.tv.MainActivity
 import app.orchard.tv.dream.AerialDream
 import app.orchard.tv.settings.AerialSettings
@@ -1668,7 +1669,7 @@ class HomeGuardService : AccessibilityService() {
         // Not on Xiaomi, which answers Home in Aerial another way: see backOnPause.
         val aerialInFront = aerialResumed && !backOnPause
         // Asked for by this TV's profile (issue #684): on with the screen, Aerial in front or not.
-        val always = filterHomeAlways()
+        val always = forceHomeFilter()
         // A game played with a gamepad: with the filter on, every event of the pad goes through
         // system_server's main thread and is injected again. On Xiaomi MiTV-MFTR0 (Android 11)
         // streaming with Moonlight and a pad, that thread hung in AccessibilityInputFilter's
@@ -1891,6 +1892,14 @@ class HomeGuardService : AccessibilityService() {
     private fun filterHomeAlways(): Boolean =
         GuardSetup.isUserUnlocked(this) && DeviceProfile.current(this).filterHomeAlways
 
+    /**
+     * The custom build coexists with the official Aerial, which also declares HOME. ViewSonic's
+     * Android 8 firmware rotates through every HOME activity when it receives Home, even with
+     * Aerial Custom selected as the preferred one. Keep Home inside Custom's accessibility filter
+     * so the firmware never starts the stock launcher or official Aerial on that key.
+     */
+    private fun forceHomeFilter(): Boolean = BuildConfig.CUSTOM || filterHomeAlways()
+
     private val defaultHomeNeedsHomeFilter by lazy {
         fun installed(name: String) = runCatching { packageManager.getPackageInfo(name, 0) }.isSuccess
         (installed("com.cvte.factory.at") && !installed("com.tianci.system")) || installed("com.yunos.tv.homeshell")
@@ -1915,7 +1924,7 @@ class HomeGuardService : AccessibilityService() {
         // A profile's filterHomeAlways takes Home with Aerial the default too: Coocaa starts its own
         // launcher whatever Home resolves to, so a Home handed back flashed it (8R39_K5C, Android 8,
         // issue #1462; the reporter built 1.94 with this line and the flash was gone).
-        if (isDefaultHome() && !defaultHomeNeedsHomeFilter && !filterHomeAlways()) {
+        if (isDefaultHome() && !defaultHomeNeedsHomeFilter && !forceHomeFilter()) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) DiagLog.i("guard: Home key left to the system, Aerial being the default Home")
             return false
         }
