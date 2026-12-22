@@ -19,8 +19,8 @@ android {
         // Android 4.0.
         minSdk = 14
         targetSdk = 34
-        versionCode = 52
-        versionName = "1.50"
+        versionCode = 56
+        versionName = "1.54"
     }
 
     // Signed with the same key as Aerial (see app/build.gradle.kts and docs/HANDOFF.md).
@@ -89,9 +89,12 @@ val copySources by tasks.registering(Copy::class) {
     from(rootProject.file("app/src/main/java/app/orchard/tv/apps/AppNames.kt"))
     from(rootProject.file("app/src/main/java/app/orchard/tv/apps/CustomIcons.kt"))
     from(rootProject.file("app/src/main/java/app/orchard/tv/wallpaper/ScreensaverVideos.kt"))
+    from(rootProject.file("app/src/main/java/app/orchard/tv/wallpaper/DailyIndex.kt"))
+    from(rootProject.file("app/src/main/java/app/orchard/tv/wallpaper/PhotoUpload.kt"))
     from(rootProject.file("app/src/main/java/app/orchard/tv/system/MitvPanel.kt"))
     from(rootProject.file("app/src/main/java/app/orchard/tv/system/JamdeoBinder.kt"))
     from(rootProject.file("app/src/main/java/app/orchard/tv/system/VidaaBacklight.kt"))
+    from(rootProject.file("app/src/main/java/app/orchard/tv/system/VendorBacklight.kt"))
     from(rootProject.file("app/src/main/java/app/orchard/tv/system/DeviceProfile.kt"))
     from(rootProject.file("app/src/main/java/app/orchard/tv/system/OutputDevice.kt"))
     into(sharedSources.map { it.dir("app/orchard/tv/lite") })
