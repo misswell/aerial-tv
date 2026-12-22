@@ -466,6 +466,17 @@ class MainActivity : ComponentActivity() {
     private var bootSourceOpenedAt = Long.MIN_VALUE / 2
     private var bootStartupWaiting = false
 
+    // Called only by the WRITE_SECURE_SETTINGS-protected configuration receiver.
+    internal fun previewStartupList(): Boolean {
+        if (!BuildConfig.CUSTOM || bootStartupWaiting || !hasWindowFocus()) return false
+        val apps = AerialSettings.bootAppsForLaunch(
+            AerialSettings.bootApps, AerialSettings.bootApp, Restricted.allowed.takeIf { Restricted.active },
+        )
+        if (apps.isEmpty()) return false
+        lifecycleScope.launch { runStartupList(apps, "preview") }
+        return true
+    }
+
     /**
      * Woken with Aerial still in front (TCL keeps it through standby). Where the firmware killed
      * Aerial instead (Xiaomi), Home Guard brings it back with [EXTRA_WOKE].
@@ -544,21 +555,10 @@ class MainActivity : ComponentActivity() {
         bootSourceOpenedAt = SystemClock.elapsedRealtime()
         lifecycleScope.launch {
             if (startup.isNotEmpty()) {
-                bootStartupWaiting = true
-                if (!awaitDesktopReadyForStartupApps()) {
-                    bootStartupWaiting = false
-                    return@launch
-                }
-                openedAppSinceHome = true
-                val lastLaunched = launchBootStartupApps(startup, reason)
-                bootStartupWaiting = false
+                val lastLaunched = runStartupList(startup, reason) ?: return@launch
                 if (id == null && pkg == null) {
                     BootOpen.noteOpened(this@MainActivity)
-                    if (lastLaunched != null) {
-                        DiagLog.i("$reason: ${startup.size} startup apps launched; staying on $lastLaunched")
-                    } else {
-                        DiagLog.i("$reason: no startup app could be opened")
-                    }
+                    DiagLog.i("$reason: startup list finished; staying on $lastLaunched")
                     return@launch
                 }
                 delay(BOOT_STARTUP_GAP_MS)
@@ -633,14 +633,26 @@ class MainActivity : ComponentActivity() {
         return false
     }
 
-    /**
-     * Opens selected apps once after a cold boot, in the order chosen on Home. They run for a
-     * moment so their processes and services can start; Aerial then returns unless a single
-     * foreground boot target is configured.
-     */
-    private suspend fun launchBootStartupApps(pkgs: List<String>, reason: String): String? {
+    private suspend fun runStartupList(pkgs: List<String>, reason: String): String? {
+        bootStartupWaiting = true
+        try {
+            if (!awaitDesktopReadyForStartupApps()) return null
+            return launchBootStartupApps(pkgs, reason)
+        } finally {
+            bootStartupWaiting = false
+        }
+    }
+
+    private suspend fun launchBootStartupApps(pkgs: List<String>, reason: String): String {
         var lastLaunched: String? = null
         pkgs.forEachIndexed { index, pkg ->
+            if (BuildConfig.CUSTOM && pkg == BackgroundStartup.PACKAGE) {
+                val ready = BackgroundStartup.start(this, pkg)
+                android.util.Log.i("AerialStartup", "$reason: ${index + 1}/${pkgs.size} $pkg background ready=$ready")
+                // A user who left Home during startup should keep their foreground app.
+                if (lastLaunched == null && (!vm.resumed || !hasWindowFocus())) return packageName
+                return@forEachIndexed
+            }
             val launch = runCatching {
                 (packageManager.getLeanbackLaunchIntentForPackage(pkg)
                     ?: packageManager.getLaunchIntentForPackage(pkg))
@@ -651,11 +663,13 @@ class MainActivity : ComponentActivity() {
                 return@forEachIndexed
             }
             DiagLog.i("$reason: startup ${index + 1}/${pkgs.size} opening $pkg")
+            if (BuildConfig.CUSTOM) android.util.Log.i("AerialStartup", "$reason: ${index + 1}/${pkgs.size} opening $pkg")
+            openedAppSinceHome = true
             startPage(bareOnRewritingFirmware(launch))
             lastLaunched = pkg
             delay(BOOT_STARTUP_GAP_MS)
         }
-        return lastLaunched
+        return lastLaunched ?: packageName
     }
 
     /**
@@ -1212,6 +1226,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (BuildConfig.CUSTOM) resumedHome = java.lang.ref.WeakReference(this)
         if (locked) return
         resumeWork()
     }
@@ -1283,6 +1298,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        if (resumedHome?.get() === this) resumedHome = null
         super.onPause()
         if (locked) return
         vm.resumed = false
@@ -1516,6 +1532,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        internal var resumedHome: java.lang.ref.WeakReference<MainActivity>? = null
+            private set
         /** How long the film waits for Aerial to come back from Home's bounce (MFTR0: 120-290 ms). */
         private const val HOME_BOUNCE_MS = 500L
 

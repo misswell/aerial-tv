@@ -21,8 +21,8 @@ android {
         // Android 5.0. Compose 1.10 and later need 6.0, so the Compose BOM below stays on 1.9.
         minSdk = 21
         targetSdk = 34
-        versionCode = 195
-        versionName = if (aerialCustom) "2.34-custom" else "2.34"
+        versionCode = if (aerialCustom) 196 else 195
+        versionName = if (aerialCustom) "2.34-custom.1" else "2.34"
         buildConfigField("boolean", "CUSTOM", aerialCustom.toString())
         manifestPlaceholders["appLabel"] = if (aerialCustom) "@string/app_name_custom" else "@string/app_name"
         manifestPlaceholders["guardLabel"] = if (aerialCustom) "@string/guard_name_custom" else "@string/guard_name"

@@ -167,6 +167,17 @@ class ConfigReceiver : BroadcastReceiver() {
             AerialSettings.init(context)
             AerialSettings.chooseHomeColumns(intent.getIntExtra("home_columns", 5))
         }
+        if (app.orchard.tv.BuildConfig.CUSTOM && intent.getBooleanExtra("list_boot_apps", false)) {
+            AerialSettings.init(context)
+            resultData = "boot_apps=" + AerialSettings.bootApps.joinToString(",") +
+                "; target=" + AerialSettings.bootApp + "; source=" + AerialSettings.bootSource
+            return
+        }
+        if (app.orchard.tv.BuildConfig.CUSTOM && intent.getBooleanExtra("preview_boot_apps", false)) {
+            resultData = if (app.orchard.tv.MainActivity.resumedHome?.get()?.previewStartupList() == true)
+                "preview started" else "preview unavailable"
+            return
+        }
         intent.getStringExtra("boot_apps")?.let { raw ->
             AerialSettings.init(context)
             AerialSettings.saveBootApps(raw.split(',', '\n'))

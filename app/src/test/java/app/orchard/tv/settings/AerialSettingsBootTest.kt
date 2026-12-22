@@ -5,6 +5,16 @@ import org.junit.Test
 
 class AerialSettingsBootTest {
     @Test
+    fun backgroundAudioPrecedesPlayerAndRespectsRestrictions() {
+        val audio = app.orchard.tv.BackgroundStartup.PACKAGE
+        val player = "com.xiaodianshi.tv.yst"
+        val saved = AerialSettings.parseBootApps("$audio\n$player\n$audio")
+        assertEquals(listOf(audio, player), AerialSettings.bootAppsForLaunch(saved, null, null))
+        assertEquals(listOf(audio), AerialSettings.bootAppsForLaunch(saved, player, null))
+        assertEquals(listOf(player), AerialSettings.bootAppsForLaunch(saved, null, setOf(player)))
+    }
+
+    @Test
     fun parsesSavedOrderWithoutBlanksOrDuplicates() {
         assertEquals(
             listOf("com.example.one", "com.example.two"),
