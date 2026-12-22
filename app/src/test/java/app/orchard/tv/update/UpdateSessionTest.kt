@@ -90,6 +90,13 @@ class UpdateSessionTest {
         Updates.testApk = File(app.cacheDir, "update-test.apk").apply { writeBytes(byteArrayOf(1, 2, 3)) }
 
         Updates.install(app)
+        if (BuildConfig.CUSTOM) {
+            // The upstream updater must never install a second launcher alongside Custom.
+            assertEquals(Updates.Install.Failed(Updates.Failure.NotOfficial), Updates.install)
+            assertEquals(0, installer.mySessions.size)
+            assertNull(shadowOf(app).nextStartedActivity)
+            return
+        }
         val deadline = System.nanoTime() + 10_000_000_000L
         while (Updates.install is Updates.Install.Downloading && System.nanoTime() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
